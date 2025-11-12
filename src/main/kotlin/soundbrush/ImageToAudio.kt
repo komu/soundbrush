@@ -7,17 +7,6 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * Simple sine wave oscillator for generating audio samples.
- * @param frequency The frequency of the sine wave in Hz
- * @param sampleRate The audio sample rate in Hz
- */
-private class SineOscillator(frequency: Double, sampleRate: Int) {
-    private val phaseIncrement = frequency * PI * 2 / sampleRate
-
-    fun sample(time: Int): Double = sin(time * phaseIncrement)
-}
-
-/**
  * Converts an image raster to an audio buffer using additive synthesis.
  *
  * Each row of the image corresponds to a frequency band (using logarithmic spacing).
@@ -36,17 +25,17 @@ fun Raster.toSound(durationSeconds: Double = 3.0, minFreq: Int = 0, maxFreq: Int
     val samplesPerPixel = buffer.size / width
     val pixelRgb = IntArray(3)
 
-    // Create oscillators for each row using logarithmic frequency spacing
+    // Create phase increments for each row using logarithmic frequency spacing
     // This distributes frequencies more naturally across the audible spectrum
     val frequencyRange = (maxFreq - minFreq).toDouble()
     val logFreqStep = log10(frequencyRange) / height
 
-    val oscillators = Array(height) { y ->
+    val phaseIncrements = DoubleArray(height) { y ->
         // Invert Y so top of image = high frequency, bottom = low frequency
         val invertedY = height - y + 1
         val frequency = minFreq + 10.0.pow(logFreqStep * invertedY)
 
-        SineOscillator(frequency, sampleRate)
+        frequency * PI * 2 / sampleRate
     }
 
     // Generate each audio sample by summing contributions from all frequencies
@@ -68,7 +57,7 @@ fun Raster.toSound(durationSeconds: Double = 3.0, minFreq: Int = 0, maxFreq: Int
             val gain = (normalizedBrightness * 100).pow(2.0)
 
             // Add this frequency's contribution to the output sample
-            outputSample += gain * oscillators[imageY].sample(sampleIndex)
+            outputSample += gain * sin(sampleIndex * phaseIncrements[imageY])
         }
 
         buffer[sampleIndex] = outputSample
